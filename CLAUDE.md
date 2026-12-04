@@ -122,7 +122,7 @@ This file is the single source of truth for continuing the work. It describes th
 ### `/` — homepage (`app/page.tsx`)
 Hero → **تصفح حسب الفئة** (`components/CategorySection.tsx`) → **تصفح حسب الموديل** (`components/ModelSection.tsx`, models in `compareModels` order) → product grid with **load more** + "عرض كل القطع" → **لماذا تختارنا؟** (`components/WhyChooseUs.tsx`, `id="why"`, light, four cards, photo with a diagonal edge on the right) → bottom banner (`components/BottomBanner.tsx`). Category and model cards share `components/BrowseCards.tsx` (dark tile, 4:3 object-cover image, name + chevron; sideways scroll on phones; only categories/models that have products, each → `/products?category=…` / `?model=…`). **All homepage lifestyle images are listed in `lib/showcase-images.ts`**: `CATEGORY_PHOTOS` (lights→headlights, emblems→turn-signals, light-parts→headlight-parts, parts→body-parts, exterior→exterior-accessories, interior→interior-accessories, in `public/categories/`), `MODEL_PHOTOS` by model slug (`public/models/`, "M/ML Class" → m-class.jpg; a model with no image shows an icon), `SECTION_PHOTOS` (why = models/s-class.jpg, banner = categories/body-parts.jpg). Section titles: `components/SectionTitle.tsx`. Reads `searchParams` (`?show=`), so it renders per request (the sheet fetch is still cached). Note: replacing an image under the same name can show the old version locally until `.next/cache/images` is cleared.
 
-### `/products` — all products (`app/products/page.tsx`)
+### `/products` — all products (`app/products/(list)/page.tsx`; the `(list)` route group keeps its `loading.tsx` off the product pages)
 - Filters live in the URL and can be shared: `q` (search), `model` (slug), `category` (`interior|exterior|lights|light-parts|emblems|parts`), `show` (load more). `type=front|rear|diffuser` and `offer=1` still work for old links/the offers link but have no chip row.
 - Two filters only: **الموديل** and **القسم** (no counts). Model chips are split into two balanced rows (الكل + first half / second half, in `compareModels` order): from 1024px two grids with the same equal columns; below that both rows scroll sideways together (`FilterRow rows`). Options respect the other active filters, so a chip never leads to 0 results. Chips are `Link`s with `prefetch={false}` and `scroll={false}`.
 - Heading: search text, or "قطع مرسيدس <model>[ - <category>]", or the category name, or "كل القطع". **No results count.**
@@ -145,6 +145,11 @@ Lists the products saved with the heart (newest first; `components/FavoritesList
 Arabic "الصفحة غير موجودة" with تصفح القطع / الرئيسية buttons; also for unknown product codes.
 
 ### Search (`lib/search.ts`; form: `components/SearchForm.tsx`, a GET form to `/products?q=` used in the header, the mobile bar and on `/products`, where it keeps the active model/category)
+- **Instant feedback (2026-12-04):** with JS the form navigates inside `startTransition` (`router.push`); the magnifier turns into a spinner while pending. SearchForm prefetches `/products` on mount, so the loading shell is already in the browser:
+  - From another page → `app/products/(list)/loading.tsx`: breadcrumb, the final heading (`searchHeading(q)` in `lib/filters.ts`, same text = same height), the search box with the query, a filter-panel skeleton (incl. the clear-row when a search/filter is active) and a 12-card skeleton grid (`components/ProductGridSkeleton.tsx`, same box model as ProductCard — keep them in sync) with a floating "جاري البحث…" pill (absolute, no height).
+  - On `/products` itself Next keeps the old page during the navigation, so SearchForm publishes the pending query (`lib/search-pending.ts`) and `components/SearchPending.tsx` swaps heading/results for the skeleton and reserves the clear-row.
+  - Results fade in (`.fade-in`, 200 ms; shimmer/spinner/fade CSS at the end of `globals.css`, off for reduced motion). Measured on Fast 3G (Edge, 375px + 1280px): spinner ≤16 ms, skeleton ≤86 ms after Enter, 0 px jump between skeleton and results. Load more and chips are unaffected (no skeleton; old list stays).
+  - No live search while typing (submit only). Filtering is in memory on the cached sheet (`getProducts`, 5 min), never a refetch per search.
 - Searches name, code, model, chassis, part-type label, category label and offer. Every query word must match, any order, Arabic/English mixed, case-insensitive. Results ranked (exact > prefix > typo), ties in sheet order.
 - Normalisation: `normalizeText` (أ إ آ ٱ → ا, ة → ه, ى → ي, no tashkeel/tatweel, lowercase) + `normalizeSearch` (removes ء ؤ ئ; search only).
 - A query word matches a product word it equals or **starts** ("ضو" → "ضوء"). Words containing digits also match inside a token ("117" → "cla117"), never with typos (c205 ≠ c204).
@@ -163,10 +168,10 @@ Single source for business name/tagline, WhatsApp number, social links, location
 ```text
 app/layout.tsx · app/page.tsx · app/globals.css · app/favorites/page.tsx
 app/about/page.tsx · app/contact/page.tsx · app/not-found.tsx
-app/products/page.tsx · app/products/[slug]/page.tsx
-components/ Hero, IntroSplash, ProductName, FavoriteButton, FavoritesDot, FavoritesList, BrowseCards, CategorySection, ModelSection, WhyChooseUs, BottomBanner, SectionTitle, Navbar, Footer, MobileBottomNav, SearchForm, ProductCard, ProductImage (placeholder + chooses photo/gallery),
+app/products/(list)/page.tsx + loading.tsx · app/products/[slug]/page.tsx
+components/ Hero, IntroSplash, ProductName, FavoriteButton, FavoritesDot, FavoritesList, BrowseCards, CategorySection, ModelSection, WhyChooseUs, BottomBanner, SectionTitle, Navbar, Footer, MobileBottomNav, SearchForm, SearchPending + LoadingHeading + ProductGridSkeleton (search loading states), ProductCard, ProductImage (placeholder + chooses photo/gallery),
             ProductPhoto (card photo), ProductGallery, PhotoBadge, PartIcon, LoadMoreButton, WhatsAppIcon
-lib/ showcase-images.ts (homepage image map) · product-name.ts (+ .test.ts: card lines from the name) · favorites.ts (localStorage) · intro.ts (intro session key) · products.ts (only data entry point) · catalog.ts (CSV parsing, derivation, categories) · image-check.ts (Cloudinary HEAD check)
+lib/ showcase-images.ts (homepage image map) · product-name.ts (+ .test.ts: card lines from the name) · favorites.ts (localStorage) · intro.ts (intro session key) · search-pending.ts (pending search query, client) · products.ts (only data entry point) · catalog.ts (CSV parsing, derivation, categories) · image-check.ts (Cloudinary HEAD check)
      product-images.ts · filters.ts (URL filters, facets, nav data, load more) · search.ts · text.ts · site.ts · product-url.ts (URL slugs) · whatsapp-message.ts (message builder)
 scripts/gen-product-images.mjs · scripts/check-og.mjs · public/abood-mark.png · public/hero/ · public/models/ · public/categories/ (homepage images, see lib/showcase-images.ts) · public/products/ (local photos, empty)
 ```

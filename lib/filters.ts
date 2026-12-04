@@ -59,6 +59,11 @@ export function parseFilters(sp: SearchParams): ProductFilters {
   };
 }
 
+/** The /products heading for a search; shared by the page, its loading skeleton and the pending state, so the height matches. */
+export function searchHeading(q: string): string {
+  return `نتائج البحث عن «${q}»`;
+}
+
 /** Build a /products URL. Empty values are left out, so links stay short and shareable. */
 export function productsHref(f: Partial<ProductFilters> = {}): string {
   const params = new URLSearchParams();

@@ -4,9 +4,10 @@ import { Suspense } from "react";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import ProductCard from "@/components/ProductCard";
 import SearchForm from "@/components/SearchForm";
+import { PendingClearRow, PendingHeading, PendingResults } from "@/components/SearchPending";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { btnPrimary, btnSecondary, chip, chipActive, chipIdle, panel, textLink, tile } from "@/components/ui";
-import { applyFilters, getFacets, parseFilters, productsHref, SHOW_STEP, type ProductFilters } from "@/lib/filters";
+import { applyFilters, getFacets, parseFilters, productsHref, searchHeading, SHOW_STEP, type ProductFilters } from "@/lib/filters";
 import { getProducts } from "@/lib/products";
 import { site, whatsappLink } from "@/lib/site";
 
@@ -83,7 +84,7 @@ export default async function ProductsPage({ searchParams }: Props) {
 
   const categoryLabel = all.categories.find((c) => c.value === f.category)?.label;
   const heading = f.q
-    ? `نتائج البحث عن «${f.q}»`
+    ? searchHeading(f.q)
     : modelLabel
       ? `قطع مرسيدس ${modelLabel}${categoryLabel ? ` - ${categoryLabel}` : ""}`
       : (categoryLabel ?? "كل القطع");
@@ -98,7 +99,9 @@ export default async function ProductsPage({ searchParams }: Props) {
         </nav>
 
         {/* No counts anywhere on the site (owner decision). */}
-        <h1 className="mb-6 text-3xl font-extrabold text-fg sm:text-4xl">{heading}</h1>
+        <PendingHeading>
+          <h1 className="mb-6 text-3xl font-extrabold text-fg sm:text-4xl">{heading}</h1>
+        </PendingHeading>
 
         {/* Fallback keeps the same height, so nothing shifts when the form streams in. */}
         <Suspense fallback={<div className="mb-4 h-12 max-w-2xl" aria-hidden="true" />}>
@@ -126,6 +129,8 @@ export default async function ProductsPage({ searchParams }: Props) {
             </FilterRow>
           )}
 
+          {/* While a search from this page loads, PendingClearRow keeps room for this row. */}
+          <PendingClearRow>
           {(hasFilters || f.q) && (
             <div className="flex flex-wrap gap-4 border-t border-tile-line pt-4 text-base">
               {hasFilters && <Link href={productsHref({ q: f.q })} scroll={false} className={textLink}>مسح الفلاتر</Link>}
@@ -133,11 +138,15 @@ export default async function ProductsPage({ searchParams }: Props) {
               {hasFilters && f.q && <Link href="/products" className="text-mist underline decoration-dim decoration-2 underline-offset-4 transition hover:text-fg">مسح الكل</Link>}
             </div>
           )}
+          </PendingClearRow>
         </div>
 
+        {/* A new search from this page shows the skeleton at once (lib/search-pending.ts). */}
+        <PendingResults>
         {results.length > 0 ? (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+            {/* Fades in over the loading skeleton (same grid), see loading.tsx. */}
+            <div className="fade-in grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
               {shown.map((p, i) => (
                 <ProductCard key={p.slug} product={p} priority={i < 4} />
               ))}
@@ -145,7 +154,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             {moreHref && <div className="mt-8 flex justify-center"><LoadMoreButton href={moreHref} /></div>}
           </>
         ) : (
-          <div className={`${tile} px-6 py-12 text-center`}>
+          <div className={`${tile} fade-in px-6 py-12 text-center`}>
             <div className="text-4xl" aria-hidden="true">🔍</div>
             <p className="mt-4 text-lg font-bold text-fg">ما لقينا قطع مطابقة{f.q ? ` لـ «${f.q}»` : ""}</p>
             <p className="mx-auto mt-2 max-w-md text-base text-mist-card">
@@ -169,6 +178,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             </div>
           </div>
         )}
+        </PendingResults>
       </div>
     </main>
   );
