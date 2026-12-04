@@ -1,9 +1,10 @@
 // Pure catalogue helpers: CSV parsing and product derivation.
 // No Next.js or network code here so it can be unit-checked in isolation.
 
-import { parseProductName } from "./product-name";
-import { buildUrlSlug, productId } from "./product-url";
-import { normalizeText } from "./text";
+// Explicit .ts extensions so `npm test` (Node's type stripping) can load this file directly.
+import { parseProductName } from "./product-name.ts";
+import { buildUrlSlug, productId } from "./product-url.ts";
+import { normalizeText } from "./text.ts";
 
 export type PartType = "front-bumper" | "rear-bumper" | "diffuser" | "other";
 
@@ -171,6 +172,18 @@ const OFFER_YES = "نعم";
 // Names may be listed before the photo is uploaded; lib/image-check.ts drops the ones not on Cloudinary.
 // Other image columns in the sheet (الصورة, حالة الصورة, …) are ignored on purpose.
 const HEADER_IMAGE = "صور مرجعية";
+// Optional: internal notes. A cell containing the word "مخفي" hides the product from the whole site.
+const HEADER_NOTES = "ملاحظات";
+
+/**
+ * True when a ملاحظات cell marks the product as hidden: it contains the word "مخفي"
+ * (also مخفى / مخفية), with any other text around it. Other notes, or an empty cell, keep it visible.
+ */
+export function isHiddenNote(value: string): boolean {
+  return normalizeText(value)
+    .split(/[^\p{L}]+/u)
+    .some((w) => w === "مخفي" || w === "مخفيه");
+}
 
 const isPlainJpgName = (v: string) => /\.jpg$/i.test(v) && !/[\s/\\?#]/.test(v);
 
@@ -329,6 +342,7 @@ export function csvToProducts(csv: string): ParseResult {
   const iCategory = header.indexOf(HEADER_CATEGORY);
   const iOffer = header.indexOf(HEADER_OFFER);
   const iImage = header.indexOf(HEADER_IMAGE);
+  const iNotes = header.indexOf(HEADER_NOTES);
   const missing = [
     [HEADER_CODE, iCode],
     [HEADER_NAME, iName],
@@ -343,6 +357,7 @@ export function csvToProducts(csv: string): ParseResult {
   const seen = new Set<string>();
   const ids = new Map<string, string>();
   const products: Product[] = [];
+  const hidden: string[] = [];
 
   rows.slice(1).forEach((r, idx) => {
     const line = idx + 2; // 1-based, counting the header
@@ -357,6 +372,12 @@ export function csvToProducts(csv: string): ParseResult {
     const slug = codeToSlug(code);
     if (!slug) {
       warnings.push(`row ${line}: skipped (code "${code}" gives an empty slug)`);
+      return;
+    }
+    // Hidden rows are dropped here, once, so no page, search, filter, count, favourite or
+    // static param ever sees them, and their product page returns 404.
+    if (iNotes !== -1 && isHiddenNote(r[iNotes] ?? "")) {
+      hidden.push(code);
       return;
     }
     if (seen.has(slug)) {
@@ -402,5 +423,6 @@ export function csvToProducts(csv: string): ParseResult {
     });
   });
 
+  if (hidden.length) warnings.push(`${hidden.length} product(s) hidden by "${HEADER_NOTES}": ${hidden.join(", ")}`);
   return { products, warnings };
 }

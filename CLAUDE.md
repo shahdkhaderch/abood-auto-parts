@@ -1,7 +1,7 @@
 # Abood Auto Parts — project handover
 
 **Repository:** https://github.com/shahdkhaderch/abood-auto-parts (branch `main`)
-**Last updated:** 2026-11-21 (charcoal palette, new product card, favorites, 2-slide hero)
+**Last updated:** 2026-12-04 (hide products with "مخفي" in ملاحظات; earlier: charcoal palette, new product card, favorites, 2-slide hero)
 **What it is:** an Arabic, right-to-left **catalogue** website for **عبود عبد ربه — قطع مرسيدس** (Mercedes-Benz spare parts and accessories). Customers browse parts and enquire on WhatsApp. There is no cart, checkout or account.
 
 This file is the single source of truth for continuing the work. It describes the code as it is now; if the code and this file disagree, trust the code and update this file.
@@ -21,7 +21,7 @@ This file is the single source of truth for continuing the work. It describes th
 
 ## 1. Stack and commands
 
-- Tests: `npm test` (Node's runner: product-name, product-url, whatsapp-message). Link-preview check: `npm run check:og -- <base URL>` (fetches product pages as `WhatsApp/2.23`, checks og:title/og:url/og:image absolute, 200, under 300 KB).
+- Tests: `npm test` (Node's runner: catalog (hidden rows), product-name, product-url, whatsapp-message). Needs Node 22.6+ (type stripping); `lib/catalog.ts` imports its helpers with `.ts` extensions so the test can load it. On Node 20, run them with a `tsx` installed outside the repo: `node <tsx>/dist/cli.mjs --test lib/*.test.ts`. Link-preview check: `npm run check:og -- <base URL>` (fetches product pages as `WhatsApp/2.23`, checks og:title/og:url/og:image absolute, 200, under 300 KB).
 - Next.js `16.1.4` (App Router, Turbopack), React `19.2.3`, TypeScript (strict), Tailwind CSS v4, ESLint 9 (`eslint-config-next`). No database, no auth, no state library. Do not upgrade versions casually.
 - `npm run dev` / `npm run build` / `npm run start` / `npm run lint` / `npm test` (Node's built-in runner on `lib/*.test.ts`; tsconfig has `allowImportingTsExtensions` for the `.ts` import). `predev`, `prebuild` and `prelint` run `npm run images` (`scripts/gen-product-images.mjs`, see Images).
 - `@/*` → project root. Fonts: **Noto Naskh Arabic** (400/500/600/700, `--font-naskh`, every Arabic text; max weight 700, so `font-extrabold` renders 700). The stack is `Inter, Noto Naskh Arabic`: Inter (latin subset only) draws Latin text, Arabic falls through to Naskh — owner asked 2026-11-21 for a soft, elegant font very close to *Bobby Arabic* (Harf Library; paid, trial not for live sites); Alexandria, Tajawal and Noto Sans Arabic were rejected. If the owner buys Bobby, load its files with `next/font/local` and **Inter** (500, `font-label`, small uppercase English labels with `tracking-[0.2em]`) via `next/font`; 
@@ -55,6 +55,9 @@ This file is the single source of truth for continuing the work. It describes th
 | `صور مرجعية` | optional | one or more Cloudinary `.jpg` file names, comma-separated; or `عرض الصور` (old Google search link, ignored) | product photos (see Images) |
 | `القسم` | optional (not in the sheet now) | a category label from the table in §3 | overrides the category detected from the name |
 | `عرض` | optional (not in the sheet now) | `نعم` or empty | offers filter `?offer=1`, "عروض" badge/link |
+| `ملاحظات` | optional | internal notes; the word `مخفي` hides the product | hiding products (see below) |
+
+- **To hide a product temporarily, write `مخفي` in its `ملاحظات` cell; delete the word to show it again.** Other text around it is fine (`مخفي لحد ما توصل الصور`; `مخفى`/`مخفية` also work); any other note or an empty cell keeps the product visible. Takes effect within 5 minutes, no redeploy. Hidden rows are dropped once in `csvToProducts` (`isHiddenNote`, tested in `lib/catalog.test.ts`), so they are gone everywhere: homepage sections, lists, search, model/category menus, cards and chips (a model/category left with no visible products disappears), related products, `generateStaticParams`, favourites (a saved hidden slug is skipped silently; the red favourites dot still counts saved slugs) — and the product page returns 404. Build/function logs list the hidden codes. As of 2026-12-04 hidden: `VA2J0154` (طارة لون اسود كاربون C205), `VA2J0160` (طارة ديجيتال كاربون C206). A future sitemap must also be built from `getProducts()`.
 
 - **Ignored on purpose** (present in the sheet as of 2026-11-17): `#`, `الصورة`, `حالة الصورة` (header has a trailing space; internal photo review: صحيحة / غلط / بحاجة تأكيد — must never hide or mark a product). Earlier versions had `كلمات البحث`, `مراجعة`, `اسم الصورة المقترح` — all ignored/removed.
 - Values are compared after normalisation (`lib/text.ts`), so `اضوية` = `أضوية`. Unknown `القسم`/`عرض` values log a warning.
