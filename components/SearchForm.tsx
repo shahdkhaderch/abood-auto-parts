@@ -1,9 +1,8 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { input } from "@/components/ui";
-import { setSearchPending } from "@/lib/search-pending";
 
 type Props = {
   /** Keep the current model/type/category/offer filters (used on /products). */
@@ -28,8 +27,9 @@ function IconSearch() {
  * Dark pill search box: GET form to /products?q=…  The magnifier is the submit button
  * (Enter / the keyboard's search key also submit). Works without JavaScript (plain GET).
  *
- * With JavaScript the submit is a client navigation inside startTransition: the results page's
- * loading skeleton (app/products/(list)/loading.tsx) is prefetched on mount, so it shows at once,
+ * With JavaScript, on /products the submit only changes the URL (the list is filtered in the
+ * browser). From other pages it is a client navigation inside startTransition: /products (a static
+ * page) is prefetched on mount, so it usually opens at once,
  * and the magnifier turns into a spinner while the transition is pending. Search runs on submit
  * only (no live search while typing).
  */
@@ -38,21 +38,13 @@ export default function SearchForm({ keepFilters = false, autoFocus = false, onS
   const pathname = usePathname();
   const params = useSearchParams();
   const [isPending, startTransition] = useTransition();
-  const submitted = useRef("");
   const onProducts = pathname === "/products";
   const q = onProducts ? params.get("q") ?? "" : "";
 
-  // Prefetch the /products shell (layout + loading skeleton; the page itself is dynamic),
-  // so pressing search swaps to the skeleton without waiting for the network.
+  // Prefetch /products (a static page), so a search from another page opens it without waiting.
   useEffect(() => {
     router.prefetch("/products");
   }, [router]);
-
-  // Share the pending state with the /products page (skeleton for a new search on the same page).
-  useEffect(() => {
-    setSearchPending(isPending ? submitted.current : null);
-    return () => setSearchPending(null);
-  }, [isPending]);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -63,11 +55,13 @@ export default function SearchForm({ keepFilters = false, autoFocus = false, onS
       if (value) sp.set(k, value);
     }
     const s = sp.toString();
-    submitted.current = sp.get("q") ?? "";
     onSubmitted?.();
     // Blur so the phone keyboard closes and the loading state is visible.
     (document.activeElement as HTMLElement | null)?.blur?.();
-    startTransition(() => router.push(s ? `/products?${s}` : "/products"));
+    const href = s ? `/products?${s}` : "/products";
+    // On /products the list is filtered in the browser: only the URL changes (no request).
+    if (onProducts) window.history.pushState(null, "", href);
+    else startTransition(() => router.push(href));
   }
 
   return (

@@ -3,23 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "images": "node scripts/gen-product-images.mjs && node scripts/check-cloudinary-photos.mjs --if-missing",
-    "predev": "npm run images",
+    "images": "node scripts/gen-product-images.mjs && node scripts/build-data.mjs --if-missing",
+    "data": "node scripts/build-data.mjs",
+    "predev": "node scripts/gen-product-images.mjs && npm run data",
     "dev": "next dev",
-    "prebuild": "npm run images && npm run photos",
+    "prebuild": "node scripts/gen-product-images.mjs && npm run data",
     "build": "next build",
-    "start": "next start",
+    "postbuild": "node scripts/finish-export.mjs",
+    "preview": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
     "prelint": "npm run images",
     "lint": "eslint",
     "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON lib/",
-    "check:og": "node scripts/check-og.mjs",
-    "cf:build": "opennextjs-cloudflare build",
-    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "photos": "node scripts/check-cloudinary-photos.mjs"
+    "check:og": "node scripts/check-og.mjs"
   },
   "dependencies": {
-    "@opennextjs/cloudflare": "1.21.2",
     "next": "16.5.3",
     "react": "19.2.3",
     "react-dom": "19.2.3"

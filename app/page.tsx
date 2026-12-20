@@ -1,28 +1,22 @@
-import Link from "next/link";
 import BottomBanner from "@/components/BottomBanner";
 import CategorySection from "@/components/CategorySection";
 import Hero from "@/components/Hero";
-import LoadMoreButton from "@/components/LoadMoreButton";
 import ModelSection from "@/components/ModelSection";
-import ProductCard from "@/components/ProductCard";
+import HomeProducts, { HomeProductsView } from "@/components/HomeProducts";
 import SectionTitle from "@/components/SectionTitle";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 import WhyChooseUs from "@/components/WhyChooseUs";
-import { btnPrimary, btnSecondary, tile } from "@/components/ui";
-import { getNavData, parseShow, SHOW_STEP } from "@/lib/filters";
+import { btnPrimary, tile } from "@/components/ui";
+import { getNavData, SHOW_STEP } from "@/lib/filters";
 import { getProducts } from "@/lib/products";
 import { whatsappLink } from "@/lib/site";
+import { Suspense } from "react";
 
-// Rendered per request because of ?show=; the sheet fetch itself is cached for 5 minutes
-// (PRODUCTS_REVALIDATE_SECONDS in lib/products.ts).
+// Static page (built once; see lib/products.ts).
+// ?show= (load more) is read in the browser (components/HomeProducts.tsx), so a visit runs no page code.
 
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
-
-export default async function Home({ searchParams }: Props) {
-  const [products, sp] = await Promise.all([getProducts(), searchParams]);
-  // The grid shows SHOW_STEP products, plus SHOW_STEP more per "عرض المزيد" (kept in ?show=).
-  const show = parseShow(sp.show);
-  const moreHref = products.length > show ? `/?show=${show + SHOW_STEP}` : null;
+export default async function Home() {
+  const products = await getProducts();
   const { categories, models } = getNavData(products);
 
   return (
@@ -37,17 +31,10 @@ export default async function Home({ searchParams }: Props) {
           <SectionTitle id="products-title" label="Our parts" title="قطع مرسيدس" />
 
           {products.length > 0 ? (
-            <>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
-                {products.slice(0, show).map((p) => (
-                  <ProductCard key={p.slug} product={p} />
-                ))}
-              </div>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                {moreHref && <LoadMoreButton href={moreHref} />}
-                <Link href="/products" className={btnSecondary}>عرض كل القطع</Link>
-              </div>
-            </>
+            // The prerendered HTML has the first batch; the browser then applies ?show=.
+            <Suspense fallback={<HomeProductsView products={products} show={SHOW_STEP} />}>
+              <HomeProducts products={products} />
+            </Suspense>
           ) : (
             <div className={`${tile} p-8 text-center`}>
               <p className="font-bold text-fg">القطع غير متوفرة حالياً على الموقع.</p>

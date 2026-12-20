@@ -12,8 +12,9 @@ import { photosFirst, productShareImage } from "@/lib/product-images";
 import { getProductBySlug, getProducts } from "@/lib/products";
 import { productPath, productWhatsAppLink, site } from "@/lib/site";
 
-// Refresh the sheet data every 5 minutes. New codes added to the sheet are rendered on first visit.
-export const revalidate = 300;
+// Every product page is built once (static export). Unknown slugs → 404 page; old /products/<code>
+// links are redirected by out/_redirects (app/redirects.txt/route.ts).
+export const dynamicParams = false;
 
 type Props = { params: Promise<{ slug: string }> };
 

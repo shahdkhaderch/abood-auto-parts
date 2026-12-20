@@ -13,7 +13,6 @@ export const metadata: Metadata = {
   description: `${site.name}: قطع وتعديلات مرسيدس في نابلس. تصفح القطع واستفسر عبر واتساب.`,
   alternates: { canonical: "/about" },
 };
-export const revalidate = 300;
 
 export default async function AboutPage() {
   // "What we offer" = the categories that have products in the sheet right now.

@@ -173,3 +173,9 @@ html[data-intro-seen] .intro {
   .fade-in { animation: none; }
   .spinner { animation-duration: 1.6s; }
 }
+
+/* /products is static: opened with a query, the prebuilt unfiltered list is swapped for the
+   loading skeleton until the browser applies the query (script in app/products/(list)/page.tsx). */
+.list-query { display: none; }
+.has-query .list-default { display: none; }
+.has-query .list-query { display: block; }
