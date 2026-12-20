@@ -7,9 +7,11 @@ const nextConfig: NextConfig = {
   // Pin the project root so a stray lockfile in a parent folder isn't picked up.
   turbopack: { root: __dirname },
   outputFileTracingRoot: __dirname,
-  // Product photos (see cloudinaryBaseUrl in lib/site.ts).
+  // No Next.js image optimizer (same on Vercel and Cloudflare): Cloudinary resizes the product
+  // photos itself, files in /public are served as they are. See lib/image-loader.ts.
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com", pathname: "/uw678pyp/image/upload/**" }],
+    loader: "custom",
+    loaderFile: "./lib/image-loader.ts",
   },
 };
 

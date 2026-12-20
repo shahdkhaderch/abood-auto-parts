@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Python photo downloader: its .venv contains Playwright's bundled JavaScript driver.
     "scripts/fb_photos/**",
+    // Cloudflare build output.
+    ".open-next/**",
+    ".wrangler/**",
   ]),
 ]);
 

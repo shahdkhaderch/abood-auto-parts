@@ -49,3 +49,11 @@ next-env.d.ts
 /scripts/fb_photos/output/
 /scripts/fb_photos/.venv/
 __pycache__/
+
+# generated at build time by scripts/check-cloudinary-photos.mjs
+/lib/cloudinary-photos.generated.ts
+
+# Cloudflare (OpenNext / wrangler)
+/.open-next/
+/.wrangler/
+.dev.vars*

@@ -1,0 +1,24 @@
+// Cloudflare Workers config (OpenNext). Not used by Vercel.
+// The Worker name must match the name of the Worker in the Cloudflare dashboard.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "abood-auto-parts",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // Keep variables set in the dashboard on every deploy (PRODUCTS_CSV_URL should be a Secret anyway).
+  "keep_vars": true,
+  "services": [
+    // Self-reference for background revalidation (memory queue in open-next.config.ts).
+    { "binding": "WORKER_SELF_REFERENCE", "service": "abood-auto-parts" }
+  ],
+  "r2_buckets": [
+    // Page and data cache. Create the bucket once before the first deploy.
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "abood-auto-parts-opennext-cache" }
+  ],
+  "observability": { "enabled": true }
+}

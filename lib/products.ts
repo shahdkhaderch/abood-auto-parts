@@ -1,6 +1,7 @@
 // The only place the app reads product data from. Use getProducts() / getProductBySlug().
 // Source: a published Google Sheet CSV (PRODUCTS_CSV_URL), cached and refreshed every 5 minutes.
 
+import { after } from "next/server";
 import { cache } from "react";
 import { csvToProducts, type Product } from "./catalog";
 import { withExistingImages } from "./image-check";
@@ -22,28 +23,43 @@ export const PRODUCTS_REVALIDATE_SECONDS = 300;
  * e.g. /products?q=طبون) took ~4 s longer than the same page with a Latin query (measured
  * 2026-12-04: 4.7 s vs 0.65 s, identical response). The likely cause is the data-cache lookup
  * failing for such URLs, so the sheet fetch and the ~700 Cloudinary HEAD checks ran again on every
- * search. Serving from memory makes searches independent of that lookup.
+ * search (the HEAD checks now run at build time only). Serving from memory makes searches independent of that lookup. On Cloudflare Workers
+ * it also keeps CPU time low (the CSV is not parsed again on every render).
  */
 const MEMORY_FRESH_MS = 60_000;
+/** A refresh still pending after this long is treated as lost (e.g. cut off by the platform). */
+const REFRESH_STUCK_MS = 30_000;
 let memory: { at: number; products: Product[] } | null = null;
-let refreshing: Promise<Product[]> | null = null;
+let refreshing: { at: number; promise: Promise<Product[]> } | null = null;
 
 function refresh(): Promise<Product[]> {
-  refreshing ??= loadProducts()
-    .then((products) => {
-      memory = { at: Date.now(), products };
-      return products;
-    })
-    .finally(() => {
-      refreshing = null;
-    });
-  return refreshing;
+  if (refreshing && Date.now() - refreshing.at < REFRESH_STUCK_MS) return refreshing.promise;
+  const entry = {
+    at: Date.now(),
+    promise: loadProducts()
+      .then((products) => {
+        memory = { at: Date.now(), products };
+        return products;
+      })
+      .finally(() => {
+        if (refreshing === entry) refreshing = null;
+      }),
+  };
+  refreshing = entry;
+  return entry.promise;
 }
 
 export const getProducts = cache(async (): Promise<Product[]> => {
   if (!memory) return refresh(); // first request in this process: wait (errors propagate)
   if (Date.now() - memory.at > MEMORY_FRESH_MS) {
-    refresh().catch((err) => console.error("[products] background refresh failed; keeping the last good data.", err));
+    const background = refresh().catch((err) => console.error("[products] background refresh failed; keeping the last good data.", err));
+    // Keep the refresh alive after the response is sent (Cloudflare Workers otherwise cancel
+    // unfinished work). after() needs a request; outside one (generateStaticParams) it throws.
+    try {
+      after(background);
+    } catch {
+      // no request scope: the promise still runs in this process
+    }
   }
   return memory.products;
 });
@@ -54,7 +70,7 @@ async function loadProducts(): Promise<Product[]> {
     // In production a missing variable is a configuration error: fail the build (or the
     // background refresh) loudly instead of deploying/caching an empty catalogue.
     if (process.env.NODE_ENV === "production") {
-      throw new Error("[products] PRODUCTS_CSV_URL is not set. Add it in Vercel → Settings → Environment Variables and redeploy.");
+      throw new Error("[products] PRODUCTS_CSV_URL is not set. Add it in the hosting settings (Vercel → Environment Variables / Cloudflare → Variables and Secrets + Build variables) and redeploy.");
     }
     console.warn("[products] PRODUCTS_CSV_URL is not set; showing an empty catalogue (development only).");
     return [];
@@ -77,9 +93,10 @@ async function loadProducts(): Promise<Product[]> {
   const { products, warnings } = csvToProducts(text);
   for (const w of warnings) console.warn(`[products] ${w}`);
   if (products.length === 0) throw new Error("[products] CSV has no products; keeping the last good data.");
-  // Photos listed in the sheet but not on Cloudinary (yet) are dropped → designed placeholder.
-  // Then products with a photo first, photo-less last (sheet order inside each group).
-  return photosFirst(await withExistingImages(products));
+  // Photos the last build did not find on Cloudinary are dropped → designed placeholder
+  // (checked at build time only, see lib/image-check.ts). Then products with a photo first,
+  // photo-less last (sheet order inside each group).
+  return photosFirst(withExistingImages(products));
 }
 
 /**
