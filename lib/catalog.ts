@@ -170,10 +170,13 @@ const HEADER_OFFER = "عرض"; // optional: نعم or empty
 const OFFER_YES = "نعم";
 // Optional: Cloudinary file names separated by commas, or "عرض الصور" (a Google search link, ignored).
 // Names may be listed before the photo is uploaded; lib/image-check.ts drops the ones not on Cloudinary.
-// Other image columns in the sheet (الصورة, حالة الصورة, …) are ignored on purpose.
+// Other image columns in the sheet (الصورة, …) are ignored on purpose; حالة الصورة is only read for "محذوف".
 const HEADER_IMAGE = "صور مرجعية";
 // Optional: internal notes. A cell containing the word "مخفي" hides the product from the whole site.
 const HEADER_NOTES = "ملاحظات";
+// Optional: internal photo review. Exactly "محذوف" (after trimming) hides the product; any other value is ignored.
+const HEADER_PHOTO_STATUS = "حالة الصورة";
+const PHOTO_STATUS_DELETED = "محذوف";
 
 /**
  * True when a ملاحظات cell marks the product as hidden: it contains the word "مخفي"
@@ -332,8 +335,8 @@ export function csvToProducts(csv: string): ParseResult {
 
   // Headers are matched by name after cleanup: BOM, zero-width and RTL/LTR marks removed,
   // whitespace (incl. non-breaking) collapsed and trimmed — so "حالة الصورة " = "حالة الصورة".
-  // Every column not listed above (#, الصورة, حالة الصورة …) is ignored: internal review only,
-  // it never hides a product or changes how it is shown.
+  // Every column not listed above (#, الصورة …) is ignored: internal review only,
+  // it never hides a product or changes how it is shown. حالة الصورة only hides rows marked "محذوف".
   const header = rows[0].map(cleanHeader);
   const iCode = header.indexOf(HEADER_CODE);
   const iName = header.indexOf(HEADER_NAME);
@@ -343,6 +346,7 @@ export function csvToProducts(csv: string): ParseResult {
   const iOffer = header.indexOf(HEADER_OFFER);
   const iImage = header.indexOf(HEADER_IMAGE);
   const iNotes = header.indexOf(HEADER_NOTES);
+  const iPhotoStatus = header.indexOf(HEADER_PHOTO_STATUS);
   const missing = [
     [HEADER_CODE, iCode],
     [HEADER_NAME, iName],
@@ -376,7 +380,10 @@ export function csvToProducts(csv: string): ParseResult {
     }
     // Hidden rows are dropped here, once, so no page, search, filter, count, favourite or
     // static param ever sees them, and their product page returns 404.
-    if (iNotes !== -1 && isHiddenNote(r[iNotes] ?? "")) {
+    if (
+      (iNotes !== -1 && isHiddenNote(r[iNotes] ?? "")) ||
+      (iPhotoStatus !== -1 && (r[iPhotoStatus] ?? "").trim() === PHOTO_STATUS_DELETED)
+    ) {
       hidden.push(code);
       return;
     }

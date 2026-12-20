@@ -33,6 +33,21 @@ test("a sheet without a ملاحظات column keeps every row", () => {
   assert.equal(products.length, 2);
 });
 
+test('a row whose حالة الصورة is exactly "محذوف" (trimmed) is excluded', () => {
+  const csv = [
+    "رقم الصنف,اسم الصنف,الموديل,حالة الصورة ",
+    "A1,طارة,C Class,محذوف",
+    "A2,طارة,C Class,  محذوف  ",
+    "A3,طارة,C Class,محذوف مؤقتاً",
+    "A4,طارة,C Class,غلط",
+    "A5,طارة,C Class,",
+  ].join("\n");
+  assert.deepEqual(
+    csvToProducts(csv).products.map((p) => p.code),
+    ["A3", "A4", "A5"],
+  );
+});
+
 test("isHiddenNote matches the word, not other notes", () => {
   for (const v of ["مخفي", " مخفي ", "مخفى", "مخفية", "مخفي - صورة غلط"]) assert.ok(isHiddenNote(v), v);
   for (const v of ["", "بحاجة تأكيد", "صحيحة", "غير واضح"]) assert.ok(!isHiddenNote(v), v);
