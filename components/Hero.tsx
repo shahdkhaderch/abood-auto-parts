@@ -7,8 +7,8 @@ import { whatsappLink } from "@/lib/site";
 
 // Owner's photos: the same studio shot cut for desktop (1672×941) and phones (1080×608), both 16:9.
 const ALT = "سيارة مرسيدس";
-const desktop = getImageProps({ src: "/hero/hero-main.jpg", alt: ALT, width: 1672, height: 941, sizes: "(min-width: 1024px) 62vw, 100vw", priority: true }).props;
-const mobile = getImageProps({ src: "/hero/hero-main-mobile.jpg", alt: ALT, width: 1080, height: 608, sizes: "100vw", priority: true }).props;
+const desktop = getImageProps({ src: "/hero/hero-main.webp", alt: ALT, width: 1672, height: 941, sizes: "(min-width: 1024px) 62vw, 100vw", priority: true }).props;
+const mobile = getImageProps({ src: "/hero/hero-main-mobile.webp", alt: ALT, width: 1080, height: 608, sizes: "100vw", priority: true }).props;
 
 /**
  * Static hero (owner request 2026-11-21: one hero, no slider).
@@ -18,7 +18,7 @@ const mobile = getImageProps({ src: "/hero/hero-main-mobile.jpg", alt: ALT, widt
  *   full-width crop leaves no empty area for text; instead the whole 16:9 photo sits on the left ≤62% of
  *   the band with its edges faded into the band (.hero-photo-fade), and the text block is on the right,
  *   never over the car.
- * Art direction with <picture>: hero-main.jpg from 1024px, hero-main-mobile.jpg below. Both load eagerly.
+ * Art direction with <picture>: hero-main.webp from 1024px, hero-main-mobile.webp below. Both load eagerly.
  */
 export default function Hero() {
   // <link rel="preload"> for the hero, one per breakpoint (getImageProps does not add one by itself).
